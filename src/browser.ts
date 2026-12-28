@@ -7,6 +7,10 @@ export const NOTEBOOKLM_URL = "https://notebook.google.com/";
 export const isNotebookLMHost = (url: URL) =>
   url.hostname === "notebook.google.com" || url.hostname === "notebooklm.google.com";
 
+/** Signed out, NotebookLM redirects to its public page, /trynow, on the same host. */
+export const isSignedInNotebookLM = (url: URL) =>
+  isNotebookLMHost(url) && !url.pathname.startsWith("/trynow");
+
 export const PROFILE_DIR =
   process.env.YTNBLM_PROFILE ?? join(homedir(), ".ytnblm", "chrome-profile");
 
