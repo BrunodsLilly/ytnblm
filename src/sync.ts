@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import { openContext } from "./browser";
-import { fetchPlaylist, type Video } from "./playlist";
+import type { Playlist, Video } from "./playlist";
 import {
   addUrls,
   createNotebook,
@@ -11,7 +11,7 @@ import {
 import { notebooksFor, recordNotebook } from "./state";
 
 export interface SyncOptions {
-  playlistUrl: string;
+  playlist: Playlist;
   /** Target notebook id; default: notebooks remembered for this playlist, else a new one. */
   notebookId?: string;
   maxSources: number;
@@ -24,8 +24,8 @@ const INGEST_TIMEOUT_MS = 3 * 60_000;
 
 /** Returns true when every available playlist video ends up as a source. */
 export async function sync(opts: SyncOptions): Promise<boolean> {
-  const playlist = await fetchPlaylist(opts.playlistUrl);
-  console.log(`Playlist "${playlist.title}": ${playlist.videos.length} videos`);
+  const { playlist } = opts;
+  console.log(`"${playlist.title}": ${playlist.videos.length} video(s)`);
   for (const s of playlist.skipped) console.log(`  skip ${s.id}: ${s.reason}`);
 
   const notebookIds = opts.notebookId ? [opts.notebookId] : await notebooksFor(playlist.id);
@@ -86,7 +86,7 @@ async function verify(page: Page, playlistId: string, videos: Video[]): Promise<
   for (const v of missing) console.log(`  missing    ${v.url}  ${v.title}`);
   for (const v of duplicated) console.log(`  duplicated ${v.url} x${occurrences.get(v.id)}  ${v.title}`);
   if (missing.length === 0 && duplicated.length === 0) {
-    console.log(`Verified: all ${videos.length} playlist videos are sources, once each.`);
+    console.log(`Verified: all ${videos.length} video(s) are sources, once each.`);
     return true;
   }
   if (missing.length) console.log(`Missing ${missing.length}/${videos.length}; re-run to retry.`);
