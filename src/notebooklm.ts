@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { NOTEBOOKLM_URL } from "./browser";
+import { isSignedInNotebookLM, NOTEBOOKLM_URL } from "./browser";
 
 const NOTEBOOK_ID_RE = /\/notebook\/([0-9a-f-]{36})/;
 
@@ -16,8 +16,8 @@ async function dismissPromos(page: Page): Promise<void> {
   if (await close.isVisible()) await close.click();
 }
 
-async function assertSignedIn(page: Page): Promise<void> {
-  if (new URL(page.url()).hostname === "accounts.google.com") {
+function assertSignedIn(page: Page): void {
+  if (!isSignedInNotebookLM(new URL(page.url()))) {
     throw new Error("Not signed in to Google. Run `ytnblm login` first.");
   }
 }
@@ -25,9 +25,12 @@ async function assertSignedIn(page: Page): Promise<void> {
 /** Creates an empty notebook and returns its id. */
 export async function createNotebook(page: Page): Promise<string> {
   await page.goto(NOTEBOOKLM_URL);
-  await assertSignedIn(page);
+  assertSignedIn(page);
   await dismissPromos(page);
-  await page.getByRole("button", { name: "New notebook" }).click();
+  await page.getByRole("button", { name: "New notebook" }).click().catch((error) => {
+    assertSignedIn(page); // the signed-out redirect can land after goto
+    throw error;
+  });
   await page.waitForURL(NOTEBOOK_ID_RE);
   return page.url().match(NOTEBOOK_ID_RE)![1]!;
 }
@@ -64,7 +67,7 @@ export async function openNotebook(page: Page, id: string): Promise<string[]> {
   let body: string;
   try {
     await page.goto(new URL(`notebook/${id}`, NOTEBOOKLM_URL).href);
-    await assertSignedIn(page);
+    assertSignedIn(page);
     body = await rpcBody;
   } finally {
     clearTimeout(timer);
